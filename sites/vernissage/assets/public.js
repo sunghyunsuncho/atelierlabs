@@ -232,23 +232,31 @@
   // 아트 바젤 2026(행사 64)은 회차 image_url이 비어 있고 이미지는 series에만 있어 웹 카드가 비어 보였다.
   // series.image_url은 위키미디어 원본일 수 있어(수백 MB도 있다) 상세 화면에서도 썸네일을 먼저 쓴다.
   const eventImage = item => imageUrl([item?.image_url, item?.series?.thumbnail_url, item?.series?.image_url]);
-  const hydrateDocentCards = root => root.querySelectorAll('[data-docent-card-id]').forEach(async card => {
+  // 카드의 이름·썸네일은 노트의 links(연결된 정보 카드)를 먼저 쓴다(앱과 같은 기준). links는 노트 저장 시점의
+  // 라벨·썸네일을 담고 있어서, 대상 상세 API가 404인 카드도 그릴 수 있다 — 아트 바젤 마이애미 비치 글의
+  // Berggruen Museum(미술관 2342)은 비활성이라 상세 API가 404였고, 카드가 '작품 보기'로 비어 보였다.
+  // links에 없거나 썸네일이 빈 카드만 상세 API로 채운다.
+  const hydrateDocentCards = (root, links = []) => root.querySelectorAll('[data-docent-card-id]').forEach(async card => {
     const { docentCardKind: kind, docentCardId: id } = card.dataset;
+    const copy = card.querySelector('.docent-card-copy');
+    const setImage = src => { card.querySelector('.docent-card-image').innerHTML = `<img src="${escape(src)}" alt="" loading="lazy" />`; };
+    const link = links.find(entry => entry.entity_type === kind && String(entry.entity_id) === id);
+    const label = link?.label || '';
+    const linkImage = imageUrl(link?.thumbnail_url);
+    if (label) copy.textContent = label;
+    if (linkImage) setImage(linkImage);
+    if (label && linkImage) return;
     try {
       const data = await docentCardData(kind, id);
       const responseKey = CARD_RESPONSE_KEYS[kind];
       const item = data[responseKey] || data[kind] || data.item
         || data.data?.[responseKey] || data.data?.[kind] || data.data || data;
       const image = kind === 'art_event' ? eventImage(item) : artworkImage(item);
-      const title = item.title || item.name || item.display_name || item.display_title || T.cardUntitled;
-      card.querySelector('.docent-card-copy').textContent = title;
-      if (image) {
-        const imageSlot = card.querySelector('.docent-card-image');
-        imageSlot.innerHTML = `<img src="${escape(image)}" alt="" loading="lazy" />`;
-      }
+      if (!label) copy.textContent = item.title || item.name || item.display_name || item.display_title || T.cardUntitled;
+      if (image && !linkImage) setImage(image);
     } catch (_) {
       // 카드 데이터를 가져오지 못해도 편집기 내부 토큰을 독자에게 노출하지 않는다.
-      card.querySelector('.docent-card-copy').textContent = T.cardUnavailable;
+      if (!label) copy.textContent = T.cardUnavailable;
     }
   });
   // 진행 중·예정 목록은 다음 페이지가 있으면 이어 받아 모두 보여 준다(지난 목록은 서버가 최근 50건 한 페이지만 준다).
@@ -384,7 +392,7 @@
       const data = await get(`docent/notes/${id}`); const note = data.note;
       document.title = `${note.title} | Vernissage`;
       app.innerHTML = `<article class="detail"><a class="back" href="${BASE}/docent/notes">${T.backNotes}</a><h1>${escape(note.title)}</h1><p class="meta">${date(note.published_at)}</p>${note.thumbnail_url ? `<img class="detail-image" src="${escape(note.thumbnail_url)}" alt="" />` : ''}<div class="detail-text docent-content">${docentContent(note.content || note.excerpt || '')}</div>${docentExtras(data)}</article>`;
-      hydrateDocentCards(app);
+      hydrateDocentCards(app, note.links || []);
       return;
     }
     const data = await get('docent/notes');
