@@ -228,6 +228,10 @@
     ];
     return candidates.map(imageUrl).find(Boolean) || '';
   };
+  // 아트 행사는 회차(event)에 이미지가 없으면 행사 대표 이미지(series)로 대신한다(앱과 같은 기준).
+  // 아트 바젤 2026(행사 64)은 회차 image_url이 비어 있고 이미지는 series에만 있어 웹 카드가 비어 보였다.
+  // series.image_url은 위키미디어 원본일 수 있어(수백 MB도 있다) 상세 화면에서도 썸네일을 먼저 쓴다.
+  const eventImage = item => imageUrl([item?.image_url, item?.series?.thumbnail_url, item?.series?.image_url]);
   const hydrateDocentCards = root => root.querySelectorAll('[data-docent-card-id]').forEach(async card => {
     const { docentCardKind: kind, docentCardId: id } = card.dataset;
     try {
@@ -235,7 +239,7 @@
       const responseKey = CARD_RESPONSE_KEYS[kind];
       const item = data[responseKey] || data[kind] || data.item
         || data.data?.[responseKey] || data.data?.[kind] || data.data || data;
-      const image = artworkImage(item);
+      const image = kind === 'art_event' ? eventImage(item) : artworkImage(item);
       const title = item.title || item.name || item.display_name || item.display_title || T.cardUntitled;
       card.querySelector('.docent-card-copy').textContent = title;
       if (image) {
@@ -389,9 +393,9 @@
   async function events(id) {
     if (id) {
       const data = await get(`art-events/${id}`); const item = data.event;
-      const title = eventTitle(item); const officialUrl = item.official_url || item.series?.official_url;
+      const title = eventTitle(item); const officialUrl = item.official_url || item.series?.official_url; const image = eventImage(item);
       document.title = `${title} | Vernissage`;
-      app.innerHTML = `<article class="detail"><a class="back" href="${BASE}/art-events">${T.backEvents}</a><h1>${escape(title)}</h1><p class="meta">${escape(eventPlace(item))} · ${date(item.start_date)} — ${date(item.end_date)}</p>${item.image_url ? `<img class="detail-image" src="${escape(item.image_url)}" alt="${escape(title)}" />` : ''}<p class="detail-text">${escape(item.description || item.series?.description || T.eventNoDesc)}</p>${officialUrl ? `<p><a class="back" href="${escape(officialUrl)}" target="_blank" rel="noopener">${T.eventSite}</a></p>` : ''}</article>`;
+      app.innerHTML = `<article class="detail"><a class="back" href="${BASE}/art-events">${T.backEvents}</a><h1>${escape(title)}</h1><p class="meta">${escape(eventPlace(item))} · ${date(item.start_date)} — ${date(item.end_date)}</p>${image ? `<img class="detail-image" src="${escape(image)}" alt="${escape(title)}" />` : ''}<p class="detail-text">${escape(item.description || item.series?.description || T.eventNoDesc)}</p>${officialUrl ? `<p><a class="back" href="${escape(officialUrl)}" target="_blank" rel="noopener">${T.eventSite}</a></p>` : ''}</article>`;
       return;
     }
     // 탭: 연간 캘린더(/art-events, 기본) / 진행 중·예정 목록(?view=list, 나라 필터 &country=JP). 지난 행사는
@@ -420,7 +424,7 @@
     const TOP_COUNTRIES = 5;
     const countryLink = (code, icon, label, count, extra = false) => `<a href="${listUrl(code)}" data-event-country="${code}"${extra ? ' class="extra-country"' : ''}><span class="flag" aria-hidden="true">${icon}</span>${escape(label)}<span class="tab-count">${count}</span></a>`;
     const labels = T.eventStatus;
-    const cards = items => `<div class="grid">${items.map(item => `<a class="card" href="${BASE}/art-events/${item.id}">${item.image_url ? `<img class="thumb" src="${escape(item.image_url)}" alt="" loading="lazy" />` : '<span class="thumb"></span>'}<div class="body">${item.status === 'ongoing' && dday(item.end_date, data.today) ? `<span class="badge">${dday(item.end_date, data.today)}</span>` : ''}<p class="meta">${eventFlag(item)}${escape(eventPlace(item))} · ${date(item.start_date)} — ${date(item.end_date)}</p><h2>${escape(eventTitle(item))}</h2></div></a>`).join('')}</div>`;
+    const cards = items => `<div class="grid">${items.map(item => { const image = eventImage(item); return `<a class="card" href="${BASE}/art-events/${item.id}">${image ? `<img class="thumb" src="${escape(image)}" alt="" loading="lazy" />` : '<span class="thumb"></span>'}<div class="body">${item.status === 'ongoing' && dday(item.end_date, data.today) ? `<span class="badge">${dday(item.end_date, data.today)}</span>` : ''}<p class="meta">${eventFlag(item)}${escape(eventPlace(item))} · ${date(item.start_date)} — ${date(item.end_date)}</p><h2>${escape(eventTitle(item))}</h2></div></a>`; }).join('')}</div>`;
     app.innerHTML = `<h1>${T.eventsTitle}</h1><p class="intro">${T.eventsIntro}</p>${tabs}${codes.length ? `<div class="tabs country-tabs${codes.indexOf(country) >= TOP_COUNTRIES ? ' expanded' : ''}">${countryLink('ALL', '🌐', T.worldwide, data.items.length)}${codes.map((code, i) => countryLink(code, flag(code), regionName(code), counts[code], i >= TOP_COUNTRIES)).join('')}${codes.length > TOP_COUNTRIES ? `<button type="button" class="more-countries" aria-expanded="false">${T.more} <span class="tab-count">+${codes.length - TOP_COUNTRIES}</span></button>` : ''}</div>` : ''}<div id="event-list"></div>`;
     const list = app.querySelector('#event-list');
     const draw = () => {
