@@ -29,9 +29,12 @@ body {
 :lang(ko) .hero-tagline, :lang(ko) .lead { word-break: keep-all; }
 /* 설명은 최소 두 줄 높이 — 한 줄로 끝나도 버튼 위치가 세 사이트에서 같다 */
 .lead { max-width: 560px; min-height: 3.4em; margin: 0; font-size: clamp(16px, 1.45vw, 19px); color: #3a3a3a; }
-/* 스토어 배지 — vernissage와 같은 크기·모양. 출시 전이라 링크 없이 흰 바탕·테두리로 구분 (출시 후엔 검정 배지로) */
+/* 스토어 배지 — vernissage와 같은 크기·모양. 출시된 스토어는 링크, 출시 전 스토어는 aria-disabled로 흐리게 */
 .cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 40px; }
-.store-badge { display: inline-flex; align-items: center; gap: 12px; width: 180px; padding: 13px 23px 13px 17px; border: 1px solid #000; background: #000; color: #fff; opacity: .45; cursor: default; }
+.store-badge { display: inline-flex; align-items: center; gap: 12px; width: 180px; padding: 13px 23px 13px 17px; border: 1px solid #000; background: #000; color: #fff; text-decoration: none; transition: transform .2s ease; }
+.store-badge:hover { transform: translateY(-2px); }
+.store-badge[aria-disabled="true"] { opacity: .45; cursor: default; }
+.store-badge[aria-disabled="true"]:hover { transform: none; }
 .store-badge svg { width: 30px; height: 30px; flex-shrink: 0; }
 .store-badge .badge-text { display: flex; flex-direction: column; line-height: 1.25; white-space: nowrap; }
 .store-badge .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: rgba(255, 255, 255, .72); }
@@ -44,7 +47,7 @@ body {
   .store-badge .store-name { font-size: 15px; }
   .store-badge .eyebrow { font-size: 9.5px; }
 }
-@media (prefers-reduced-motion: reduce) { .hero-frame .hero-slide { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .hero-frame .hero-slide, .store-badge { transition: none; } }
 .site-header { border-bottom: 1px solid var(--line); }
 .site-header .wrap { display: flex; justify-content: space-between; align-items: center; gap: 16px; max-width: 1200px; height: 64px; margin: 0 auto; padding: 0 clamp(20px, 4.4vw, 72px); }
 .logo { display: inline-flex; align-items: center; gap: 10px; line-height: 0; text-decoration: none; }
