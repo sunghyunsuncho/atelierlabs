@@ -173,6 +173,10 @@ vernissage 리포는 이 사이트가 필요로 하는 데이터를 넘겨주는
   공개 API가 실패하면 noindex shell을 200으로 주지 않고 503(`Retry-After`)으로 응답해 검색엔진이 정상 페이지를 색인에서
   빼지 않게 한다(API 주소가 없는 로컬 개발만 기존 shell). 정적 shell의 `noindex`는 그 밖의 경로에만 남는다. 소개 페이지는 `https://vernissage.atelierlabs.co.kr/about`을 링크한다. 홈의 "도슨트·곧 끝나는 전시" 섹션과
   AdSense 자리표시는 두지 않는다.
+- 가볼 곳 모음(`/collections/<slug>`, 지금은 `korean-world-heritage`만)은 앱 스탬프북과 같은 장소 목록을 지도와 함께 보여 준다.
+  웹에는 기록·스탬프가 없으므로 "스탬프북"이라 부르지 않는다. 제목·설명·장소는 Vernissage 공개 API가 주고, 화면 문구는
+  `app/main.py`의 `VERNISSAGE_COLLECTION_COPY`와 `assets/public.js`의 `CT`를 같게 유지한다. 모음을 추가하면
+  `VERNISSAGE_COLLECTIONS`(사이트맵)와 세 언어 메뉴도 함께 고친다. 모음 목록 화면(`/collections`)은 없다(404).
 - 도슨트 본문은 일반 텍스트뿐 아니라 강조 문장, 출처를 포함한 이미지, 작품·작가·미술 개념 등의 참조 카드를 표시한다. 여러 참조·이미지는 화면 크기에 맞춰 그리드로 묶어 보여 준다.
 - 웹 페이지가 없는 앱 전용 상세(`/museums`, `/artworks`, `/artists`, `/art-concepts`, `/art-figures` 아래, 언어별)는 앱이 없는 사람에게 `<lang>/get-app.html` 설치 안내를 보여준다. `assets/get-app.js` 동작: 카카오톡·인스타그램 등 인앱 브라우저와 Android는 먼저 앱을 직접 열고(Android `intent://`, iOS `vernissage://`), 1.6초 안에 앱이 열리지 않으면 스토어로 보낸다. iOS Safari는 앱이 있으면 Universal Links가 이미 열었을 것이므로 바로 App Store로 보낸다. 데스크톱은 스토어 배지만 보여준다.
 - 개인정보 처리방침 제11조에서 웹사이트 AdSense·쿠키 고지를 뺐다(웹 광고는 게재하지 않음). 앱의 AdMob 고지는 남아 있다.
