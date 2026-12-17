@@ -269,8 +269,8 @@ main:not(.public-main) > section > h2::before {
   .store-badge .store-name { font-size: 15px; }
   .store-badge .eyebrow { font-size: 9.5px; }
 }
-@media (max-width: 900px) {
-  /* 메뉴 네 개(특히 일본어)가 한 줄에 들어가지 않는 폭부터 ☰ 버튼(nav.js)으로 여닫는 드롭다운 */
+@media (max-width: 940px) {
+  /* 메뉴 다섯 개(특히 일본어)가 한 줄에 들어가지 않는 폭부터 ☰ 버튼(nav.js)으로 여닫는 드롭다운 */
   .site-header-inner { gap: 8px; }
   .nav-toggle { display: inline-flex; }
   .site-nav {
