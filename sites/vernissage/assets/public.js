@@ -118,6 +118,29 @@
       },
     },
   }[LANG];
+  // 가볼 곳 모음(/collections/<slug>) — 앱의 스탬프북과 같은 장소 목록이지만, 웹에는 기록·스탬프가 없어
+  // "스탬프북"이라 부르지 않는다. 스탬프는 앱으로 안내하는 문구에만 나온다. 서버 렌더링(main.py
+  // VERNISSAGE_COLLECTION_COPY)과 문구를 맞춘다.
+  const CT = {
+    ko: {
+      label: 'UNESCO WORLD HERITAGE', summary: (items, places) => `유산 ${items}곳 · 찾아갈 장소 ${places}곳`,
+      inscribed: year => `${year}년 등재`, places: '찾아갈 수 있는 곳',
+      mapTitle: '한눈에 보는 지도', mapHint: '점을 누르면 어느 유산에 속한 곳인지 볼 수 있어요.', seeItem: '설명 보기',
+      ctaTitle: '다녀온 곳을 기록해 보세요', ctaText: '베르니사주 앱에서 방문을 기록하면 유산마다 스탬프가 찍혀요. 어디까지 다녀왔는지 한눈에 볼 수 있어요.', ctaButton: '앱 받기',
+    },
+    en: {
+      label: 'UNESCO WORLD HERITAGE', summary: (items, places) => `${items} sites · ${places} places to visit`,
+      inscribed: year => `Inscribed ${year}`, places: 'Where to visit',
+      mapTitle: 'All on one map', mapHint: 'Tap a dot to see which heritage site it belongs to.', seeItem: 'Read more',
+      ctaTitle: 'Keep a record of where you’ve been', ctaText: 'Log your visits in the Vernissage app and collect a stamp for each heritage site — see at a glance how many you’ve explored.', ctaButton: 'Get the app',
+    },
+    ja: {
+      label: 'UNESCO WORLD HERITAGE', summary: (items, places) => `遺産${items}か所・訪ねられる場所${places}か所`,
+      inscribed: year => `${year}年登録`, places: '訪ねられる場所',
+      mapTitle: '地図でまとめて見る', mapHint: '点をタップすると、どの遺産に属する場所かがわかります。', seeItem: '説明を見る',
+      ctaTitle: '訪れた場所を記録しよう', ctaText: 'ヴェルニサージュのアプリで訪問を記録すると、遺産ごとにスタンプが押されます。どこまで巡ったか一目でわかります。', ctaButton: 'アプリを入手',
+    },
+  }[LANG];
   const escape = (value = '') => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const date = value => value ? new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium' }).format(new Date(value)) : '';
   const eventTitle = item => item.display_title || item.title || item.series?.name || T.untitledEvent;
@@ -460,6 +483,50 @@
     }));
     draw();
   }
+  async function collection(slug) {
+    const data = await get(`collections/${slug}`);
+    const items = Array.isArray(data.items) ? data.items : [];
+    document.title = `${data.title} | Vernissage`;
+    const place = p => `<li><a href="${BASE}/museums/${Number(p.id)}">${escape(p.name)}${p.region ? `<small>${escape(p.region)}</small>` : ''}</a></li>`;
+    const card = item => `<section class="collection-item" id="heritage-${Number(item.id)}">${item.image_url ? `<img class="collection-stamp" src="${escape(item.image_url)}" alt="" loading="lazy" />` : ''}<div class="collection-body">${item.year ? `<p class="meta">${CT.inscribed(item.year)}</p>` : ''}<h2>${escape(item.title)}</h2>${item.summary ? `<p>${escape(item.summary)}</p>` : ''}${item.places?.length ? `<h3>${CT.places}</h3><ul class="collection-places">${item.places.map(place).join('')}</ul>` : ''}</div></section>`;
+    app.innerHTML = `<p class="highlight-label">${CT.label}</p><h1>${escape(data.title)}</h1>${data.intro ? `<p class="intro">${escape(data.intro)}</p>` : ''}<p class="meta collection-summary">${CT.summary(items.length, data.place_count || 0)}</p>`
+      + `<section class="listing-highlight"><p class="highlight-label">Map</p><h2>${CT.mapTitle}</h2><div id="collection-map" class="map-canvas"></div><div class="map-panel"><p>${CT.mapHint}</p></div></section>`
+      + `<div class="collection-list">${items.map(card).join('')}</div>`
+      + `<aside class="collection-cta"><div><h2>${CT.ctaTitle}</h2><p>${CT.ctaText}</p></div><a class="collection-cta-button" href="${BASE}/get-app">${CT.ctaButton}</a></aside>`;
+    // 지도 CDN이 막혀도 목록은 그대로 보이게 지도 칸만 뺀다
+    renderCollectionMap(items).catch(() => app.querySelector('#collection-map')?.closest('section')?.remove());
+  }
+  async function renderCollectionMap(items) {
+    const canvas = app.querySelector('#collection-map'); if (!canvas) return;
+    const panel = canvas.nextElementSibling;
+    const L = await loadLeaflet();
+    // 확대 단계를 0.25씩 — 정수 단계면 한반도만 맞출 수 없어 중국·일본까지 크게 보인다
+    const map = L.map(canvas, { scrollWheelZoom: false, zoomSnap: 0.25 }).setView([36.2, 127.8], 7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap' }).addTo(map);
+    const icon = L.divIcon({ className: 'collection-map-pin', iconSize: [14, 14] });
+    const points = [];
+    items.forEach(item => (item.places || []).forEach(p => {
+      if (typeof p.latitude !== 'number' || typeof p.longitude !== 'number') return;
+      points.push([p.latitude, p.longitude]);
+      const label = `${p.name} · ${item.title}`;
+      // Leaflet은 툴팁 문자열을 HTML로 넣으므로 이스케이프한다. 툴팁만 있는 핀은 Enter를 눌러도 click이 나지 않아 따로 받는다.
+      const marker = L.marker([p.latitude, p.longitude], { icon }).addTo(map).bindTooltip(escape(label)).on('click keypress', event => {
+        if (event.type === 'keypress' && event.originalEvent.key !== 'Enter') return;
+        panel.innerHTML = `<p><strong>${escape(p.name)}</strong> · ${escape(item.title)} — <a href="#heritage-${Number(item.id)}" data-focus="${Number(item.id)}">${CT.seeItem}</a></p>`;
+      });
+      // alt 옵션은 <img> 핀에만 적용된다 — divIcon 핀에는 이름을 직접 붙인다
+      marker.getElement()?.setAttribute('aria-label', label);
+    }));
+    if (points.length) map.fitBounds(points, { padding: [16, 16], maxZoom: 11 });
+    // 지도 아래 "설명 보기"는 그 유산 카드로 내려가 잠깐 강조한다
+    panel.addEventListener('click', event => {
+      const link = event.target.closest('[data-focus]'); if (!link) return;
+      event.preventDefault();
+      const target = document.getElementById(`heritage-${link.dataset.focus}`); if (!target) return;
+      target.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      target.classList.add('is-focused'); setTimeout(() => target.classList.remove('is-focused'), 1600);
+    });
+  }
   // 지도는 한 번 만들고, 나라를 바꾸면 핀을 갈아 끼운 뒤 그 나라 영역으로 옮긴다.
   let mapView = null;
   let mapRender = 0;
@@ -558,6 +625,8 @@
     intro();
   }
   const getTaste = async (endpoint, options = {}) => { const response = await fetch(`/api/vernissage/art-taste/${endpoint}`, { headers: { 'Content-Type': 'application/json', 'X-App-Language': LANG }, ...options }); if (!response.ok) throw new Error(`API ${response.status}`); return response.json(); };
+  const collectionMatch = path.match(/^\/collections\/([a-z0-9-]+)$/);
+  if (collectionMatch) return collection(collectionMatch[1]).catch(fail);
   const match = path.match(/^\/(docent\/notes|exhibitions|art-events)(?:\/(\d+))?$/);
   if (path === '/art-taste-test') return tasteTest().catch(fail);
   if (!match) return fail();

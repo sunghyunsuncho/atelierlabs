@@ -159,3 +159,27 @@ body:has(> .public-main) > .public-main { flex: 1 0 auto; width: 100%; }
 .docent-recommended .card h2 { font-size: 16px; }
 .docent-recommended .card p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; }
 @media (max-width: 700px) { .docent-adjacent { grid-template-columns: 1fr; } .docent-adjacent-link.next { grid-column: auto; } }
+/* 가볼 곳 모음(/collections/<slug>) — 유산 카드: 스탬프 그림 + 등재 연도·이름·설명 + 찾아갈 장소 */
+.collection-summary { margin: 0 0 32px; }
+.intro + .collection-summary { margin-top: -26px; }
+.collection-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 0 44px; }
+/* 칸 사이 선은 .grid > .card처럼 그림자로 — 항목이 홀수여도 마지막 빈 칸이 회색으로 보이지 않게 */
+.collection-item { display: flex; gap: 20px; padding: 24px; background: var(--paper); box-shadow: 0 0 0 1px var(--line); scroll-margin-top: 90px; transition: background .4s ease; }
+.collection-item.is-focused { background: #fff4eb; }
+.collection-stamp { flex: 0 0 88px; width: 88px; height: 88px; object-fit: contain; }
+.collection-body { min-width: 0; }
+.collection-body h2 { font-size: 21px; line-height: 1.38; margin: 0 0 10px; letter-spacing: -.04em; }
+.collection-body > p:not(.meta) { color: var(--muted); font-size: 15px; line-height: 1.7; margin: 0 0 14px; }
+.collection-body h3 { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+.collection-places { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.collection-places a { display: inline-block; padding: 5px 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; line-height: 1.4; text-decoration: none; }
+.collection-places a:hover { border-color: var(--ink); }
+.collection-places small { color: var(--muted); font-size: 12px; margin-left: 4px; }
+.collection-cta { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 28px; background: var(--ink); color: var(--paper); }
+.collection-cta h2 { font-size: clamp(20px, 2.4vw, 26px); margin: 0 0 8px; letter-spacing: -.04em; }
+.collection-cta p { margin: 0; opacity: .8; font-size: 15px; line-height: 1.65; }
+.collection-cta-button { flex: 0 0 auto; padding: 12px 20px; background: var(--paper); color: var(--ink); font-weight: 700; text-decoration: none; }
+.collection-map-pin { background: var(--coral); border: 2px solid white; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+@media (max-width: 900px) { .collection-list { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .collection-item { padding: 18px; gap: 14px; } .collection-stamp { flex-basis: 64px; width: 64px; height: 64px; } .collection-cta { flex-direction: column; align-items: flex-start; padding: 22px; } }
+@media (prefers-reduced-motion: reduce) { .collection-item { transition: none; } }

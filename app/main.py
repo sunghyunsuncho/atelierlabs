@@ -110,7 +110,11 @@ KEEPSAKE_APP_LINK_PATHS = tuple(f"/{lang}join" for lang in ("", *(f"{code}/" for
 
 # Vernissage 공개 데이터 화면은 하나의 작은 클라이언트 앱이 목록·상세 경로를 모두 렌더링한다.
 # 정적 파일 규칙으로는 /exhibitions/123 같은 동적 상세 경로를 찾을 수 없어서 여기서 shell을 준다.
-VERNISSAGE_PUBLIC_WEB_PREFIXES = ("docent/notes", "exhibitions", "art-events")
+VERNISSAGE_PUBLIC_WEB_PREFIXES = ("docent/notes", "exhibitions", "art-events", "collections")
+# 공개 웹 "가볼 곳 모음"(/collections/<slug>) — 앱 스탬프북과 같은 장소 목록을 안내 페이지로 보여준다.
+# 앱에는 같은 화면이 없어 앱 링크(VERNISSAGE_APP_LINK_PREFIXES)에는 넣지 않는다. 사이트맵에 올릴 slug.
+VERNISSAGE_COLLECTIONS = ("korean-world-heritage",)
+VERNISSAGE_SEO_COLLECTION = re.compile(r"^(?:(en|ja)/)?collections/([a-z0-9-]+)$")
 VERNISSAGE_CLIENT_API_PATHS = {"test", "score", "web-events"}
 VERNISSAGE_SEO_DETAIL = re.compile(r"^(?:(en|ja)/)?(docent/notes|exhibitions|art-events)/(\d+)$")
 
@@ -302,6 +306,9 @@ def _vernissage_public_shell(site_dir: Path, url_path: str) -> Path | None:
     """공개 데이터 화면 경로면 그 언어의 client shell(/public/index.html, /<lang>/public/index.html)."""
     lang_dir, rel = _split_lang(url_path)
     if rel != "art-taste-test" and not _under_prefix(rel, VERNISSAGE_PUBLIC_WEB_PREFIXES):
+        return None
+    # 모음 목록 화면은 없다 — 형식이 맞는 모음 하나(/collections/<slug>)만
+    if _under_prefix(rel, ("collections",)) and not VERNISSAGE_SEO_COLLECTION.fullmatch(rel):
         return None
     shell = site_dir / lang_dir / "public" / "index.html"
     return shell if shell.is_file() else None
@@ -802,6 +809,147 @@ async def _vernissage_seo_detail(request: Request, site_dir: Path, url_path: str
     )
 
 
+VERNISSAGE_COLLECTION_COPY = {
+    "ko": {
+        "label": "UNESCO WORLD HERITAGE",
+        "summary": lambda items, places: f"유산 {items}곳 · 찾아갈 장소 {places}곳",
+        "inscribed": lambda year: f"{year}년 등재",
+        "places": "찾아갈 수 있는 곳",
+        "cta_title": "다녀온 곳을 기록해 보세요",
+        "cta_text": (
+            "베르니사주 앱에서 방문을 기록하면 유산마다 스탬프가 찍혀요. 어디까지 다녀왔는지 한눈에 볼 수 있어요."
+        ),
+        "cta_button": "앱 받기",
+    },
+    "en": {
+        "label": "UNESCO WORLD HERITAGE",
+        "summary": lambda items, places: f"{items} sites · {places} places to visit",
+        "inscribed": lambda year: f"Inscribed {year}",
+        "places": "Where to visit",
+        "cta_title": "Keep a record of where you’ve been",
+        "cta_text": (
+            "Log your visits in the Vernissage app and collect a stamp for each heritage site"
+            " — see at a glance how many you’ve explored."
+        ),
+        "cta_button": "Get the app",
+    },
+    "ja": {
+        "label": "UNESCO WORLD HERITAGE",
+        "summary": lambda items, places: f"遺産{items}か所・訪ねられる場所{places}か所",
+        "inscribed": lambda year: f"{year}年登録",
+        "places": "訪ねられる場所",
+        "cta_title": "訪れた場所を記録しよう",
+        "cta_text": (
+            "ヴェルニサージュのアプリで訪問を記録すると、遺産ごとにスタンプが押されます。"
+            "どこまで巡ったか一目でわかります。"
+        ),
+        "cta_button": "アプリを入手",
+    },
+}
+
+
+def _collection_cta_html(copy: dict, prefix: str) -> str:
+    return (
+        '<aside class="collection-cta">'
+        f"<div><h2>{html.escape(copy['cta_title'])}</h2><p>{html.escape(copy['cta_text'])}</p></div>"
+        f'<a class="collection-cta-button" href="{prefix}/get-app">{html.escape(copy["cta_button"])}</a></aside>'
+    )
+
+
+async def _vernissage_seo_collection(request: Request, site_dir: Path, url_path: str) -> Response | None:
+    """가볼 곳 모음(/collections/<slug>)을 크롤러가 바로 읽을 수 있게 서버에서 그린다. 지도는 브라우저가 그린다."""
+    match = VERNISSAGE_SEO_COLLECTION.fullmatch(url_path)
+    if not match:
+        return None
+    if limited := _rate_limit(request, "vernissage-detail", VERNISSAGE_DETAIL_REQUESTS_PER_MINUTE):
+        return limited
+    language = match.group(1) or "ko"
+    prefix = "" if language == "ko" else f"/{language}"
+    data, status = await _vernissage_public_json(request, f"collections/{match.group(2)}", language)
+    if data is None:
+        if status in (404, 410):
+            return PlainTextResponse("Not Found", status_code=404)
+        return _vernissage_unavailable_shell(site_dir, language)
+    title = _seo_text(data.get("title"), 180)
+    items = [item for item in data.get("items") or [] if isinstance(item, dict) and item.get("title")]
+    if not title or not items:
+        return PlainTextResponse("Not Found", status_code=404)
+    copy = VERNISSAGE_COLLECTION_COPY[language]
+    description = _seo_text(data.get("description") or data.get("intro") or title)
+    sections = []
+    for item in items:
+        places = [p for p in item.get("places") or [] if isinstance(p, dict) and p.get("name")]
+        image = item.get("image_url")
+        place_links = ""
+        for p in places:
+            if not str(p.get("id") or "").isdigit():
+                continue
+            region = f"<small>{html.escape(str(p['region']))}</small>" if p.get("region") else ""
+            name = html.escape(str(p["name"]))
+            place_links += f'<li><a href="{prefix}/museums/{int(p["id"])}">{name}{region}</a></li>'
+        stamp_html = (
+            f'<img class="collection-stamp" src="{html.escape(str(image), quote=True)}" alt="" loading="lazy" />'
+            if image
+            else ""
+        )
+        year = item.get("year")
+        year_html = f'<p class="meta">{html.escape(copy["inscribed"](year))}</p>' if isinstance(year, int) else ""
+        summary_html = f"<p>{html.escape(str(item['summary']))}</p>" if item.get("summary") else ""
+        places_html = (
+            f'<h3>{html.escape(copy["places"])}</h3><ul class="collection-places">{place_links}</ul>'
+            if place_links
+            else ""
+        )
+        sections.append(
+            f'<section class="collection-item">{stamp_html}<div class="collection-body">{year_html}'
+            f"<h2>{html.escape(str(item['title']))}</h2>{summary_html}{places_html}</div></section>"
+        )
+    place_count = data.get("place_count") if isinstance(data.get("place_count"), int) else 0
+    body = (
+        f'<p class="highlight-label">{copy["label"]}</p><h1>{html.escape(title)}</h1>'
+        + (f'<p class="intro">{html.escape(str(data["intro"]))}</p>' if data.get("intro") else "")
+        + f'<p class="meta collection-summary">{html.escape(copy["summary"](len(items), place_count))}</p>'
+        + f'<div class="collection-list">{"".join(sections)}</div>'
+        + _collection_cta_html(copy, prefix)
+    )
+    schema = {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "name": title,
+        "description": description,
+        "url": _public_url(url_path),
+        "inLanguage": language,
+        "mainEntity": {
+            "@type": "ItemList",
+            "numberOfItems": len(items),
+            "itemListElement": [
+                {
+                    "@type": "ListItem",
+                    "position": index,
+                    "item": _drop_empty(
+                        {
+                            "@type": "LandmarksOrHistoricalBuildings",
+                            "name": item["title"],
+                            "description": item.get("summary"),
+                            "image": item.get("image_url"),
+                        }
+                    ),
+                }
+                for index, item in enumerate(items, start=1)
+            ],
+        },
+    }
+    share_image = next((item["image_url"] for item in items if item.get("image_url")), None) or _public_url(
+        VERNISSAGE_DEFAULT_SHARE_IMAGE
+    )
+    return HTMLResponse(
+        _render_vernissage_detail_shell(
+            site_dir, language, url_path, title, description, body, share_image, schema, og_type="website"
+        ),
+        headers={"Cache-Control": HTML_CACHE},
+    )
+
+
 def _meaningful_text(value: object) -> str:
     """글자 없이 숫자·기호(날짜, 물결표 등)만 있는 설명은 빈 값으로 본다."""
     text = re.sub(r"\s+", " ", str(value or "")).strip()
@@ -1169,6 +1317,7 @@ async def _vernissage_dynamic_sitemap(request: Request) -> Response | None:
             for section in ("docent/notes", "exhibitions", "art-events", "art-taste-test")
             for prefix in ("", "en/", "ja/")
         ),
+        *(f"{prefix}collections/{slug}" for slug in VERNISSAGE_COLLECTIONS for prefix in ("", "en/", "ja/")),
         "legal/terms-of-service",
         "legal/privacy-policy",
         "legal/account-deletion",
@@ -1318,6 +1467,9 @@ async def serve(request: Request, url_path: str) -> Response:
 
     if site == "vernissage" and (seo_listing := await _vernissage_seo_listing(request, site_dir, url_path)):
         return seo_listing
+
+    if site == "vernissage" and (collection := await _vernissage_seo_collection(request, site_dir, url_path)):
+        return collection
 
     path = resolve_file(site_dir, url_path)
     if path is None:

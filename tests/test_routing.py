@@ -1282,3 +1282,108 @@ def test_localhost_rewrites_cross_site_links():
     # 운영 도메인으로 열면 그대로 둔다.
     res = get("/privacy", "atelierlabs.co.kr")
     assert 'href="https://vernissage.atelierlabs.co.kr/legal/privacy-policy"' in res.text
+
+
+COLLECTION_PAYLOAD = {
+    "slug": "korean-world-heritage",
+    "title": "한국의 유네스코 세계문화유산 15곳",
+    "description": "한국의 세계문화유산과 찾아갈 장소를 지도와 함께 정리했습니다.",
+    "intro": "한국에는 유네스코 세계유산이 17곳 있습니다.",
+    "place_count": 2,
+    "items": [
+        {
+            "id": 101,
+            "title": "조선왕릉",
+            "year": 2009,
+            "summary": "조선 왕과 왕비의 무덤 40기.",
+            "image_url": "https://api.example/stamps/joseon.png",
+            "places": [
+                {"id": 37895, "name": "구리 동구릉", "latitude": 37.62, "longitude": 127.13, "region": "경기도"},
+                {"id": 37904, "name": "서울 정릉", "latitude": 37.60, "longitude": 127.01, "region": None},
+            ],
+        }
+    ],
+}
+
+
+@pytest.mark.parametrize(("lang", "prefix"), [("ko", ""), ("en", "/en"), ("ja", "/ja")])
+def test_vernissage_collection_is_server_rendered_for_search(monkeypatch, lang, prefix):
+    async def upstream(request, url, headers):
+        assert str(url).rsplit("/public-web/", 1)[1] == "collections/korean-world-heritage"
+        assert headers["X-App-Language"] == lang
+        return httpx.Response(200, json=COLLECTION_PAYLOAD)
+
+    monkeypatch.setattr(main, "VERNISSAGE_API_BASE_URL", "http://vernissage-api:8000")
+    monkeypatch.setattr(main, "_upstream_get", upstream)
+    path = f"{prefix}/collections/korean-world-heritage"
+    res = get(path, "vernissage.localhost:8000")
+    assert res.status_code == 200
+    assert 'name="robots" content="index, follow"' in res.text
+    assert f'rel="canonical" href="https://vernissage.atelierlabs.co.kr{path}"' in res.text
+    assert "<h1>한국의 유네스코 세계문화유산 15곳</h1>" in res.text
+    assert "<h2>조선왕릉</h2>" in res.text
+    # 장소는 앱 상세(앱이 없으면 설치 안내)로, 앱 안내 버튼은 그 언어의 get-app으로
+    assert f'href="{prefix}/museums/37895"' in res.text
+    assert f'href="{prefix}/get-app"' in res.text
+    assert '"@type": "LandmarksOrHistoricalBuildings"' in res.text
+    assert 'property="og:image" content="https://api.example/stamps/joseon.png"' in res.text
+
+
+def test_vernissage_collection_page_never_calls_itself_a_stamp_book(monkeypatch):
+    async def upstream(request, url, headers):
+        return httpx.Response(200, json=COLLECTION_PAYLOAD)
+
+    monkeypatch.setattr(main, "VERNISSAGE_API_BASE_URL", "http://vernissage-api:8000")
+    monkeypatch.setattr(main, "_upstream_get", upstream)
+    body = get("/collections/korean-world-heritage", "vernissage.localhost:8000").text
+    assert "스탬프북" not in body
+
+
+def test_vernissage_collection_copy_matches_the_client_app():
+    # 브라우저가 같은 화면을 다시 그리므로 서버와 public.js의 문구가 다르면 글이 바뀌어 보인다
+    script = (main.SITES_DIR / "vernissage" / "assets" / "public.js").read_text(encoding="utf-8")
+    for copy in main.VERNISSAGE_COLLECTION_COPY.values():
+        for key in ("label", "places", "cta_title", "cta_text", "cta_button"):
+            assert f"'{copy[key]}'" in script
+
+
+@pytest.mark.parametrize("status", [404, 410])
+def test_unknown_vernissage_collection_is_a_real_404(monkeypatch, status):
+    async def upstream(request, url, headers):
+        return httpx.Response(status, json={"detail": "Collection not found"})
+
+    monkeypatch.setattr(main, "VERNISSAGE_API_BASE_URL", "http://vernissage-api:8000")
+    monkeypatch.setattr(main, "_upstream_get", upstream)
+    assert get("/collections/nope", "vernissage.localhost:8000").status_code == 404
+
+
+@pytest.mark.parametrize("path", ["/collections", "/en/collections", "/collections/Bad_Slug"])
+def test_vernissage_collection_index_is_not_a_page(path):
+    assert get(path, "vernissage.localhost:8000").status_code == 404
+
+
+def test_vernissage_sitemap_lists_collections(monkeypatch):
+    async def upstream(request, url, headers):
+        return httpx.Response(200, json={"items": [], "has_next": False})
+
+    monkeypatch.setattr(main, "VERNISSAGE_API_BASE_URL", "http://vernissage-api:8000")
+    monkeypatch.setattr(main, "VERNISSAGE_SITEMAP_CACHE", None)
+    monkeypatch.setattr(main, "_upstream_get", upstream)
+    text = get("/sitemap.xml", "vernissage.localhost:8000").text
+    for prefix in ("", "en/", "ja/"):
+        assert f"https://vernissage.atelierlabs.co.kr/{prefix}collections/korean-world-heritage</loc>" in text
+
+
+@pytest.mark.parametrize(
+    ("path", "href"),
+    [
+        ("/", 'href="/collections/korean-world-heritage"'),
+        ("/en/", 'href="/en/collections/korean-world-heritage"'),
+        ("/ja/", 'href="/ja/collections/korean-world-heritage"'),
+        ("/about", 'href="/collections/korean-world-heritage"'),
+        ("/en/get-app", 'href="/en/collections/korean-world-heritage"'),
+        ("/ja/exhibitions", 'href="/ja/collections/korean-world-heritage"'),
+    ],
+)
+def test_vernissage_menus_link_to_the_heritage_collection(path, href):
+    assert href in get(path, "vernissage.localhost:8000").text
