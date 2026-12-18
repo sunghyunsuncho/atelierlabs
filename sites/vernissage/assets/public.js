@@ -18,7 +18,9 @@
       untitledEvent: '이름 없는 행사', pages: '페이지', prevPage: '이전 페이지', nextPage: '다음 페이지',
       noMatch: q => `‘${q}’에 맞는 결과가 없어요.`, count: n => `${n.toLocaleString(LOCALE)}건`,
       loadFailed: '정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
-      backExhibitions: '← 전시 목록', exhibitionNoDesc: '전시 상세 정보는 준비 중입니다.', exhibitionSite: '전시 공식 홈페이지 ↗',
+      backExhibitions: '← 전시 목록', exhibitionNoDesc: '전시 소개가 아직 등록되지 않았어요.', exhibitionSite: '전시 공식 홈페이지 ↗',
+      exhibitionInfo: '전시 정보', exhibitionAbout: '전시 소개', relatedEvent: '관련 행사 보기 ↗', museumWebsite: '미술관 홈페이지 ↗', exhibitionPeriod: '전시 기간', exhibitionVenue: '장소', exhibitionGenre: '분야', exhibitionArtists: '참여 작가', exhibitionAdmission: '관람료', exhibitionAudience: '관람 대상', exhibitionHours: '관람 시간', exhibitionOrganizer: '주최·주관', exhibitionContact: '문의', exhibitionType: '구분', exhibitionPermanent: '상설 전시',
+      museumInfo: '미술관 정보', museumAddress: '주소', museumHours: '운영 시간', museumClosed: '휴관일', museumMap: '지도에서 보기 ↗', moreExhibitions: '이 미술관의 다른 전시', relatedDocent: '전시와 함께 읽기',
       exhibitionTabs: { ongoing: '진행 중', upcoming: '예정', ended: '지난 전시' },
       exhibitionsTitle: '전시 찾기', exhibitionsIntro: '지금 보고 싶은 전시를 찾아보세요.',
       closingSoon: '7일 안에 끝나는 전시', justOpened: '최근 7일 안에 시작한 전시',
@@ -52,7 +54,9 @@
       untitledEvent: 'Untitled event', pages: 'Pages', prevPage: 'Previous page', nextPage: 'Next page',
       noMatch: q => `Nothing matches “${q}”.`, count: n => n.toLocaleString(LOCALE),
       loadFailed: 'Something went wrong while loading. Please try again in a moment.',
-      backExhibitions: '← All exhibitions', exhibitionNoDesc: 'More details about this exhibition are coming soon.', exhibitionSite: 'Official exhibition website ↗',
+      backExhibitions: '← All exhibitions', exhibitionNoDesc: 'An exhibition introduction has not been added yet.', exhibitionSite: 'Official exhibition website ↗',
+      exhibitionInfo: 'Exhibition details', exhibitionAbout: 'About this exhibition', relatedEvent: 'View related event ↗', museumWebsite: 'Museum website ↗', exhibitionPeriod: 'Dates', exhibitionVenue: 'Venue', exhibitionGenre: 'Category', exhibitionArtists: 'Artists', exhibitionAdmission: 'Admission', exhibitionAudience: 'Audience', exhibitionHours: 'Opening hours', exhibitionOrganizer: 'Organiser', exhibitionContact: 'Contact', exhibitionType: 'Type', exhibitionPermanent: 'Permanent exhibition',
+      museumInfo: 'Museum details', museumAddress: 'Address', museumHours: 'Opening hours', museumClosed: 'Closed', museumMap: 'Open map ↗', moreExhibitions: 'More exhibitions at this museum', relatedDocent: 'Read alongside this exhibition',
       exhibitionTabs: { ongoing: 'On now', upcoming: 'Coming soon', ended: 'Past' },
       exhibitionsTitle: 'Exhibitions', exhibitionsIntro: 'Find a show worth seeing right now.',
       closingSoon: 'Closing within 7 days', justOpened: 'Opened in the past week',
@@ -87,7 +91,9 @@
       untitledEvent: '名称未定のイベント', pages: 'ページ', prevPage: '前のページ', nextPage: '次のページ',
       noMatch: q => `「${q}」に一致する結果はありません。`, count: n => `${n.toLocaleString(LOCALE)}件`,
       loadFailed: '情報を読み込めませんでした。しばらくしてからもう一度お試しください。',
-      backExhibitions: '← 展覧会一覧', exhibitionNoDesc: 'この展覧会の詳しい情報は準備中です。', exhibitionSite: '展覧会の公式サイト ↗',
+      backExhibitions: '← 展覧会一覧', exhibitionNoDesc: '展覧会の紹介はまだ登録されていません。', exhibitionSite: '展覧会の公式サイト ↗',
+      exhibitionInfo: '展覧会情報', exhibitionAbout: '展覧会について', relatedEvent: '関連イベントを見る ↗', museumWebsite: '美術館の公式サイト ↗', exhibitionPeriod: '会期', exhibitionVenue: '会場', exhibitionGenre: '分類', exhibitionArtists: '参加作家', exhibitionAdmission: '入場料', exhibitionAudience: '対象', exhibitionHours: '開館時間', exhibitionOrganizer: '主催・企画', exhibitionContact: 'お問い合わせ', exhibitionType: '区分', exhibitionPermanent: '常設展示',
+      museumInfo: '美術館情報', museumAddress: '住所', museumHours: '開館時間', museumClosed: '休館日', museumMap: '地図を見る ↗', moreExhibitions: 'この美術館のほかの展覧会', relatedDocent: '展覧会と一緒に読む',
       exhibitionTabs: { ongoing: '開催中', upcoming: '開催予定', ended: '終了した展覧会' },
       exhibitionsTitle: '展覧会を探す', exhibitionsIntro: '今見に行きたい展覧会を探してみましょう。',
       closingSoon: 'まもなく終了（7日以内）', justOpened: 'この1週間に始まった展覧会',
@@ -142,7 +148,18 @@
     },
   }[LANG];
   const escape = (value = '') => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const date = value => value ? new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium' }).format(new Date(value)) : '';
+  const safeExternalUrl = value => typeof value === 'string' && /^https?:\/\//i.test(value) ? escape(value) : '';
+  const date = value => {
+    if (!value) return '';
+    const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+    return new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', ...(dateOnly ? { timeZone: 'UTC' } : {}) }).format(new Date(value));
+  };
+  const dateRange = (start, end) => {
+    const first = date(start); const last = date(end);
+    if (first && last) return `${first} – ${last}`;
+    if (first) return `${first} –`;
+    return last ? `– ${last}` : '';
+  };
   const eventTitle = item => item.display_title || item.title || item.series?.name || T.untitledEvent;
   const eventPlace = item => [item.city || item.series?.home_city, item.country || item.series?.home_country].filter(Boolean).join(' · ');
   const dday = (end, today) => {
@@ -330,7 +347,7 @@
     draw(false);
   }
   const fail = () => { app.innerHTML = `<p class="error">${T.loadFailed}</p>`; };
-  const exhibitionCard = item => `<a class="card" href="${BASE}/exhibitions/${item.id}">${item.image_url ? `<img class="thumb" src="${escape(item.image_url)}" alt="" />` : '<span class="thumb"></span>'}<div class="body"><p class="meta">${escape(item.museum?.name || item.place_name || '')} · ${date(item.start_date)} — ${date(item.end_date)}</p><h2>${escape(item.title)}</h2></div></a>`;
+  const exhibitionCard = item => `<a class="card" href="${BASE}/exhibitions/${item.id}">${item.image_url ? `<img class="thumb" src="${escape(item.image_url)}" alt="" />` : '<span class="thumb"></span>'}<div class="body"><p class="meta">${escape(item.museum?.name || item.place_name || '')} · ${dateRange(item.start_date, item.end_date)}</p><h2>${escape(item.title)}</h2></div></a>`;
   const noteCard = item => `<a class="card" href="${BASE}/docent/notes/${item.id}">${item.thumbnail_url ? `<img class="thumb" src="${escape(item.thumbnail_url)}" alt="" />` : '<span class="thumb"></span>'}<div class="body"><p class="meta">${escape(item.entity_label || '')} · ${date(item.published_at)}</p><h2>${escape(item.title || item.entity_label || '')}</h2><p>${escape(item.excerpt || '')}</p></div></a>`;
   // 도슨트 글 하단 — 앱 상세와 같은 순서로 출처, 이전·다음 글, 추천 글을 붙인다.
   // 출처는 줄바꿈이 있는 평문에 **굵게**와 URL만 섞여 있어 그 둘만 HTML로 바꾼다.
@@ -375,7 +392,30 @@
     if (id) {
       const data = await get(`exhibitions/${id}`); const item = data.exhibition;
       document.title = `${item.title} | Vernissage`;
-      app.innerHTML = `<article class="detail"><a class="back" href="${BASE}/exhibitions">${T.backExhibitions}</a><h1>${escape(item.title)}</h1><p class="meta">${escape(item.museum?.name || item.place_name || '')} · ${date(item.start_date)} — ${date(item.end_date)}</p>${item.image_url ? `<img class="detail-image" src="${escape(item.image_url)}" alt="${escape(item.title)}" />` : ''}<p class="detail-text">${escape(item.description || T.exhibitionNoDesc)}</p>${item.homepage_url ? `<p><a class="back" href="${escape(item.homepage_url)}" target="_blank" rel="noopener">${T.exhibitionSite}</a></p>` : ''}</article>`;
+      const displayTitle = escape(item.title).replace(/(\S)&gt;/g, '$1&nbsp;&gt;');
+      const museum = data.museum;
+      const museumName = museum?.name || item.museum?.name;
+      const distinctFromMuseum = value => value && value.trim() !== museumName?.trim() ? value : '';
+      const infoRows = [
+        [T.exhibitionPeriod, dateRange(item.start_date, item.end_date)],
+        [T.exhibitionType, item.is_permanent ? T.exhibitionPermanent : ''],
+        [T.exhibitionVenue, distinctFromMuseum(item.place_name)], [T.exhibitionGenre, item.genre], [T.exhibitionArtists, item.artists],
+        [T.exhibitionAdmission, item.admission_fee], [T.exhibitionAudience, item.audience], [T.exhibitionHours, item.event_time],
+        [T.exhibitionOrganizer, distinctFromMuseum(item.institution_name)], [T.exhibitionContact, item.contact_point],
+      ].filter(([, value]) => value);
+      const info = infoRows.length ? `<section class="exhibition-info"><h2>${T.exhibitionInfo}</h2><dl>${infoRows.map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl></section>` : '';
+      const mapUrl = museum?.google_map_url || museum?.naver_map_url || (museum?.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(museum.address)}` : '');
+      const museumHours = [...new Set([museum?.open_time_weekday && museum?.close_time_weekday ? `${museum.open_time_weekday}–${museum.close_time_weekday}` : '', museum?.open_time_holiday && museum?.close_time_holiday ? `${museum.open_time_holiday}–${museum.close_time_holiday}` : ''].filter(Boolean))].join(' · ');
+      const safeMapUrl = safeExternalUrl(mapUrl);
+      const safeMuseumWebsite = safeExternalUrl(museum?.website);
+      const safeExhibitionWebsite = safeExternalUrl(item.homepage_url);
+      const museumSection = museum ? `<section class="exhibition-museum"><h2>${T.museumInfo}</h2><h3>${escape(museum.name)}</h3>${museum.address ? `<p><strong>${T.museumAddress}</strong> ${escape(museum.address)}</p>` : ''}${museumHours ? `<p><strong>${T.museumHours}</strong> ${escape(museumHours)}</p>` : ''}${museum.closed_days ? `<p><strong>${T.museumClosed}</strong> ${escape(museum.closed_days)}</p>` : ''}${safeMapUrl ? `<a class="back" href="${safeMapUrl}" target="_blank" rel="noopener noreferrer">${T.museumMap}</a>` : ''}${safeMuseumWebsite ? `<a class="back" href="${safeMuseumWebsite}" target="_blank" rel="noopener noreferrer">${T.museumWebsite}</a>` : ''}</section>` : '';
+      const related = (title, items, card) => items?.length ? `<section class="exhibition-related"><h2>${title}</h2><div class="mini-grid">${items.map(card).join('')}</div></section>` : '';
+      const otherExhibitions = related(T.moreExhibitions, data.other_exhibitions, other => `<a class="mini-card" href="${BASE}/exhibitions/${other.id}">${other.image_url ? `<img class="mini-thumb" src="${escape(other.image_url)}" alt="" loading="lazy" />` : ''}<strong>${escape(other.title)}</strong><p class="meta">${dateRange(other.start_date, other.end_date)}</p></a>`);
+      const docentNotes = related(T.relatedDocent, data.docent_notes, note => `<a class="mini-card" href="${BASE}/docent/notes/${note.id}">${note.thumbnail_url ? `<img class="mini-thumb" src="${escape(note.thumbnail_url)}" alt="" loading="lazy" />` : ''}<strong>${escape(note.title || note.entity_label)}</strong><p>${escape(note.excerpt || '')}</p></a>`);
+      const eventLink = data.art_event ? `<p class="exhibition-event"><span>${escape(data.art_event.title)}</span><a class="back" href="${BASE}/art-events/${data.art_event.id}">${T.relatedEvent}</a></p>` : '';
+      const summaryImage = item.image_url ? `<img class="detail-image" src="${escape(item.image_url)}" alt="${escape(item.title)}" />` : '';
+      app.innerHTML = `<article class="detail exhibition-detail"><a class="back" href="${BASE}/exhibitions">${T.backExhibitions}</a><div class="exhibition-summary${summaryImage ? '' : ' no-image'}">${summaryImage}<div class="exhibition-summary-copy"><h1>${displayTitle}</h1>${item.original_title ? `<p class="exhibition-original-title">${escape(item.original_title)}</p>` : ''}<p class="meta">${escape(museumName || item.place_name || '')} · ${dateRange(item.start_date, item.end_date)}</p></div>${info}</div>${museumSection}<section class="exhibition-about"><h2>${T.exhibitionAbout}</h2><p class="detail-text">${escape(item.description || T.exhibitionNoDesc)}</p></section>${safeExhibitionWebsite ? `<p><a class="back" href="${safeExhibitionWebsite}" target="_blank" rel="noopener noreferrer">${T.exhibitionSite}</a></p>` : ''}${eventLink}${otherExhibitions}${docentNotes}</article>`;
       return;
     }
     const params = new URLSearchParams(location.search);

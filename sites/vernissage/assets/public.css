@@ -17,9 +17,51 @@ body:has(> .public-main) > .public-main { flex: 1 0 auto; width: 100%; }
 .card h2 { font-size: 19px; line-height: 1.42; margin: 0; letter-spacing: -.04em; }
 .card p { color: var(--muted); font-size: 14px; line-height: 1.65; margin: 12px 0 0; }
 .detail { max-width: 760px; }
+.detail.exhibition-detail { max-width: 1100px; }
 .detail h1 { font-size: clamp(30px, 5vw, 48px); line-height: 1.22; margin: 16px 0 20px; }
 .detail-image { width: 100%; max-height: 550px; object-fit: cover; border-radius: 12px; margin: 20px 0 28px; }
+/* Keep the desktop cover beside normal-flow summary text to avoid empty grid tracks on tall posters. */
+.exhibition-summary { --cover-width: clamp(230px, 27vw, 320px); --summary-gap: clamp(28px, 5vw, 64px); position: relative; min-height: 400px; padding-left: calc(var(--cover-width) + var(--summary-gap)); }
+.exhibition-summary-copy { min-width: 0; }
+.exhibition-summary.no-image { min-height: 0; padding-left: 0; }
+.exhibition-summary .detail-image { position: absolute; top: 0; left: 0; width: var(--cover-width); height: 400px; max-height: 400px; margin: 0; object-fit: cover; background: var(--surface); }
+.exhibition-summary h1 { margin: 0 0 8px; font-size: clamp(30px, 3.1vw, 42px); line-height: 1.18; word-break: keep-all; overflow-wrap: normal; }
+.exhibition-original-title { margin: 0 0 10px; color: var(--muted); font-size: 15px; line-height: 1.45; }
+.exhibition-summary-copy > .meta { margin: 0 0 12px; }
+.exhibition-summary .exhibition-info { margin: 8px 0 0; padding-top: 14px; }
+.exhibition-summary .exhibition-info h2 { margin: 0 0 8px; font-size: 15px; }
+.exhibition-summary .exhibition-info dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; }
+.exhibition-summary .exhibition-info dl > div { display: block; min-width: 0; padding: 8px 0; }
+.exhibition-summary .exhibition-info dt { margin-bottom: 3px; font-size: 12px; }
+.exhibition-summary .exhibition-info dd { font-size: 14px; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .detail.exhibition-detail { max-width: 760px; }
+  .exhibition-summary { display: flex; flex-direction: column; min-height: 0; padding: 0; }
+  .exhibition-summary-copy { order: 0; }
+  .exhibition-summary-copy > .meta { margin-bottom: 0; }
+  .exhibition-summary h1 { margin: 16px 0 10px; font-size: clamp(30px, 5vw, 40px); }
+  .exhibition-summary .detail-image { position: static; order: 1; width: 100%; height: auto; max-height: 550px; margin: 20px 0 28px; object-fit: cover; }
+  .exhibition-summary .exhibition-info { order: 2; width: 100%; margin: 0; padding-top: 22px; }
+  .exhibition-summary .exhibition-info h2 { margin: 0 0 16px; font-size: 21px; }
+  .exhibition-summary .exhibition-info dl { display: block; }
+  .exhibition-summary .exhibition-info dl > div { display: grid; grid-template-columns: minmax(92px, 150px) 1fr; gap: 14px; padding: 11px 0; }
+  .exhibition-summary .exhibition-info dt { margin-bottom: 0; font-size: 14px; }
+  .exhibition-summary .exhibition-info dd { font-size: 15px; }
+}
 .detail-text { white-space: pre-wrap; font-size: 17px; line-height: 1.9; }
+.exhibition-info, .exhibition-about, .exhibition-museum, .exhibition-related { margin: 28px 0; padding-top: 22px; border-top: 1px solid var(--line); }
+.exhibition-info h2, .exhibition-about h2, .exhibition-museum h2, .exhibition-related h2 { margin: 0 0 16px; font-size: 21px; letter-spacing: -.04em; }
+.exhibition-info dl { margin: 0; }
+.exhibition-info dl > div { display: grid; grid-template-columns: minmax(92px, 150px) 1fr; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--line); line-height: 1.6; }
+.exhibition-info dt { color: var(--muted); font-size: 14px; }
+.exhibition-info dd { margin: 0; white-space: pre-line; font-size: 15px; }
+.exhibition-about .detail-text { margin: 0; }
+.exhibition-museum h3 { margin: 0 0 12px; font-size: 18px; }
+.exhibition-museum p { margin: 8px 0; color: var(--muted); line-height: 1.65; }
+.exhibition-museum .back { display: inline-block; margin: 8px 14px 0 0; }
+.exhibition-event { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 24px 0; padding: 16px; background: var(--surface); }
+.exhibition-related .mini-card { min-width: 0; }
+.exhibition-related .mini-card p { color: var(--muted); font-size: 13px; line-height: 1.55; margin: 9px 0 0; }
 .docent-content { white-space: normal; }
 .docent-content strong { color: var(--ink); font-weight: 760; }
 .docent-image { max-width: 580px; margin: 20px auto; }
